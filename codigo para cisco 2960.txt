@@ -1,0 +1,116 @@
+! ============================
+! CONFIGURAÇÃO INICIAL
+! ============================
+
+hostname LojaSwitch                     ! Define o nome do switch para identificação
+no ip domain-lookup                    ! Evita que comandos errados sejam interpretados como domínios
+enable secret SenhaForte123           ! Define senha criptografada para modo privilegiado
+
+! ============================
+! VLANs
+! ============================
+
+vlan 10
+ name Caixa                           ! VLAN para caixas registradoras e maquininha
+vlan 20
+ name Tablets                         ! VLAN para tablets administrativos
+vlan 30
+ name Servicos                        ! VLAN para impressora e servidor local
+vlan 40
+ name CFTV                            ! VLAN para câmeras de segurança
+vlan 99
+ name Gerencia                        ! VLAN exclusiva para gerenciamento do switch
+
+! ============================
+! INTERFACES E VLANs
+! ============================
+
+interface range fa0/1 - 3
+ switchport mode access               ! Define portas como acesso (não trunk)
+ switchport access vlan 10           ! Associa as portas à VLAN 10 (Caixa)
+ description Caixas registradoras    ! Comentário para identificação
+ switchport port-security            ! Ativa segurança de porta
+ switchport port-security maximum 2  ! Permite até 2 dispositivos por porta
+ switchport port-security violation restrict ! Restringe acesso em caso de violação
+ switchport port-security mac-address sticky ! Aprende e fixa MACs automaticamente
+
+interface fa0/4
+ switchport mode access
+ switchport access vlan 10
+ description Maquininha de cartão    ! Porta dedicada à maquininha
+
+interface range fa0/5 - 6
+ switchport mode access
+ switchport access vlan 20
+ description Tablets                 ! Conecta tablets via Wi-Fi ou cabo
+
+interface fa0/7
+ switchport mode access
+ switchport access vlan 30
+ description Impressora de rede      ! Impressora compartilhada
+
+interface fa0/8
+ switchport mode access
+ switchport access vlan 30
+ description Servidor local          ! Servidor de estoque e gravações
+
+interface range fa0/9 - 12
+ switchport mode access
+ switchport access vlan 40
+ description Câmeras CFTV            ! Câmeras IP conectadas diretamente
+
+interface fa0/24
+ switchport mode access
+ switchport access vlan 99
+ description Gerência do switch      ! Porta exclusiva para administração
+ spanning-tree portfast              ! Evita atraso na inicialização da porta
+ spanning-tree bpduguard enable     ! Protege contra loops e BPDU indevidos
+
+! ============================
+! QoS – Prioridade para Câmeras e Caixas
+! ============================
+
+mls qos                               ! Ativa QoS no switch
+
+interface range fa0/1 - 3
+ mls qos trust cos                   ! Confia na marcação de prioridade vinda dos caixas
+
+interface range fa0/9 - 12
+ mls qos trust cos                   ! Confia na marcação de prioridade vinda das câmeras
+
+! ============================
+! SNMP – Monitoramento da Rede
+! ============================
+
+snmp-server community RedeSegura RO  ! Define comunidade SNMP com acesso somente leitura
+snmp-server enable traps             ! Ativa envio de alertas SNMP
+snmp-server host 192.168.99.100 RedeSegura ! Define o host que receberá os traps SNMP
+
+! ============================
+! RADIUS – Autenticação Centralizada
+! ============================
+
+aaa new-model                         ! Ativa novo modelo de autenticação
+radius-server host 192.168.30.200 key RadiusSenha123 ! Define servidor RADIUS e chave de autenticação
+aaa authentication login default group radius local ! Usa RADIUS como método principal e local como backup
+
+line vty 0 4
+ login authentication default        ! Aplica autenticação RADIUS nas conexões remotas
+ transport input ssh                 ! Permite acesso remoto apenas via SSH
+ exit
+
+! ============================
+! SEGURANÇA ADICIONAL
+! ============================
+
+service password-encryption          ! Criptografa todas as senhas no arquivo de configuração
+banner motd ^C
+Acesso restrito. Uso autorizado apenas por administradores da rede.
+^C                                    ! Mensagem de aviso ao acessar o dispositivo
+
+! ============================
+! SALVANDO CONFIGURAÇÃO
+! ============================
+
+end                                   ! Finaliza o modo de configuração
+wr                                    ! Salva as configurações na memória NVRAM
